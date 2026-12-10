@@ -1,0 +1,64 @@
+package pages
+
+import (
+	"echo.go.dev/pkg/actions"
+	"echo.go.dev/pkg/storage/db/dbx"
+	"echo.go.dev/pkg/ui/components"
+	"echo.go.dev/pkg/ui/format"
+	"echo.go.dev/pkg/ui/forms"
+)
+
+// Profile is the signed-in user's own page: who they're signed in as, and
+// changing their password.
+templ Profile(page Page, user dbx.AuthUser) {
+	@PageTemplate(page) {
+		<h3 class="text-lg font-bold">Details</h3>
+		<ul class="list p-2 rounded-box bg-base-100 shadow-md">
+			@components.ListRowHeader("Signed In As")
+			@components.ListRow("Name") {
+				<p class="font-semibold">{ user.Name }</p>
+			}
+			@components.ListRow("Email") {
+				<p class="font-semibold">{ user.Email }</p>
+			}
+			@components.ListRow("Last Login") {
+				<p class="font-semibold">{ user.LastLogin.Time.Format(format.DateTimeLayout) }</p>
+			}
+		</ul>
+		<h3 class="text-lg font-bold">Password</h3>
+		@ProfilePasswordForm(forms.PasswordChange{})
+	}
+}
+
+// ProfilePasswordForm is the profile's password form, re-rendered in place
+// by its post.
+templ ProfilePasswordForm(form forms.PasswordChange) {
+	<form hx-post={ actions.ProfilePassword.SafeURL(ctx) } hx-swap="outerHTML">
+		<ul class="list p-2 rounded-box bg-base-100 shadow-md">
+			@components.ListRowHeader("Change Password")
+			@components.ListRow("Current Password") {
+				<fieldset class="fieldset p-0">
+					<input class="input w-1/2" type="password" name="current" autocomplete="current-password" required/>
+					@form.Error("Current")
+				</fieldset>
+			}
+			@components.ListRow("New Password") {
+				<fieldset class="fieldset p-0">
+					<input class="input w-1/2" type="password" name="new" autocomplete="new-password" minlength="12" required/>
+					<p class="label">At least 12 characters. Changing it signs you out on your other devices.</p>
+					@form.Error("New")
+				</fieldset>
+			}
+			@components.ListRow("Confirm New Password") {
+				<fieldset class="fieldset p-0">
+					<input class="input w-1/2" type="password" name="confirm" autocomplete="new-password" required/>
+					@form.Error("Confirm")
+				</fieldset>
+			}
+			@components.ListRow("") {
+				<button class="btn btn-primary" type="submit">Change Password</button>
+			}
+		</ul>
+	</form>
+}
+

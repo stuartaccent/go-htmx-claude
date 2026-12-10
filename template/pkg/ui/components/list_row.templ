@@ -1,0 +1,12 @@
+package components
+
+templ ListRow(label string) {
+	<li class="list-row">
+		<div class="w-60">
+			<p class="text-sm font-medium text-base-content/70">{ label }</p>
+		</div>
+		<div class="group">
+			{ children... }
+		</div>
+	</li>
+}

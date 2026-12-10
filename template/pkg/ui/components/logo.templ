@@ -1,0 +1,11 @@
+package components
+
+// Logo is the app's mark, filled with the current text colour; class sets
+// its size. The template's is a placeholder: replace it, and
+// pkg/static/public/favicon.svg, with the app's own.
+templ Logo(class string) {
+	<svg class={ class } viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+		<rect x="1.5" y="1.5" width="37" height="37" rx="9" fill="none" stroke="currentColor" stroke-width="3"></rect>
+		<rect x="13" y="13" width="14" height="14" rx="3" fill="currentColor"></rect>
+	</svg>
+}

@@ -1,0 +1,122 @@
+version: '3'
+
+# Local overrides, e.g. PG_PORT=5418 for Postgres not on 5432 (.env is gitignored).
+dotenv: ['.env']
+
+vars:
+  PG_PORT: '{{.PG_PORT | default "5432"}}'
+  CONFIG: config.dev.toml
+  MIGRATIONS: pkg/storage/db/migrations
+  CSS_IN: pkg/ui/css/global.css
+  CSS_OUT: pkg/static/public/css/global.css
+  JS_IN: pkg/ui/js
+  JS_OUT: pkg/static/public/js
+
+tasks:
+  setup:config:
+    desc: "Copy the base config.toml to the development config file."
+    cmds:
+      - cp config.toml {{.CONFIG}}
+
+  setup:tooling:
+    desc: "Install necessary Go tools and dependencies."
+    cmds:
+      - go mod download
+      - go mod tidy
+
+  air:
+    desc: "Run the Air live reload server."
+    deps:
+      - task: setup:tooling
+    cmds:
+      - go tool air
+
+  gen:sqlc:
+    desc: "Generate Go code from SQL queries using sqlc."
+    cmds:
+      - docker run --rm -v $(pwd):/src -w /src sqlc/sqlc:1.31.1 generate
+
+  gen:templ:
+    desc: "Generate code from templates using templ."
+    cmds:
+      - go tool templ generate
+
+  gen:tailwind:
+    desc: "Process CSS files with Tailwind CSS in watch mode with minification."
+    cmds:
+      - ./tmp/tailwindcss -i {{.CSS_IN}} -o {{.CSS_OUT}} --watch --minify
+
+  gen:esbuild:
+    desc: "Build the ui JavaScript files with esbuild."
+    deps:
+      - task: gen:esbuild:file
+        vars: { IN: '{{.JS_IN}}/htmx.js', OUT: '{{.JS_OUT}}/htmx.js' }
+      - task: gen:esbuild:file
+        vars: { IN: '{{.JS_IN}}/alpine.js', OUT: '{{.JS_OUT}}/alpine.js' }
+      - task: gen:esbuild:file
+        vars: { IN: '{{.JS_IN}}/lucide.js', OUT: '{{.JS_OUT}}/lucide.js' }
+
+  gen:esbuild:file:
+    desc: "Build a single file with esbuild."
+    vars:
+      IN: '{{default "" .IN}}'
+      OUT: '{{default "" .OUT}}'
+    cmds:
+      - go tool esbuild {{.IN}} --bundle --outfile={{.OUT}} --minify
+
+  migrate:add:
+    desc: "Create a new database migration file."
+    vars:
+      SEQ: '{{default "initial" .SEQ}}'
+    cmds:
+      - go tool migrate create -ext sql -dir {{.MIGRATIONS}} -seq "{{.SEQ}}"
+
+  migrate:up:
+    desc: "Apply all migrations to the database."
+    cmds:
+      - go run . migrate --config {{.CONFIG}} up
+
+  migrate:down:
+    desc: "Revert all migrations to the database."
+    cmds:
+      - go run . migrate --config {{.CONFIG}} down
+
+  migrate:goto:
+    desc: "Migrate the database to a specific version."
+    vars:
+      V: '{{default "1" .V}}'
+    cmds:
+      - go run . migrate --config {{.CONFIG}} goto {{.V}}
+
+  db:seed:
+    desc: "Load the seed data (pkg/storage/db/seed) into a migrated database."
+    cmds:
+      - go run . seed --config {{.CONFIG}}
+
+  db:reset:
+    desc: "Wipe the database, migrate clean, then seed."
+    prompt: This will drop all data in the {{.CONFIG}} database. Continue?
+    cmds:
+      - task: migrate:down
+      - task: migrate:up
+      - task: db:seed
+
+  test:
+    desc: "Run all tests, including the database tests against a throwaway boilerplate_test database (dropped and rebuilt every run). Extra go test flags after --."
+    env:
+      APP_TEST_DB: '{{.APP_TEST_DB | default (printf "postgres://postgres:password@localhost:%s/boilerplate_test?sslmode=disable" .PG_PORT)}}'
+    cmds:
+      - go test ./... {{.CLI_ARGS}}
+
+  check:
+    desc: "Static checks: go vet, staticcheck and govulncheck."
+    cmds:
+      - go vet ./...
+      - go tool staticcheck ./...
+      - go tool govulncheck ./...
+
+  dev:fmt:
+    desc: "Format Go code according to the standard Go style."
+    cmds:
+      - go tool templ fmt .
+      - gofmt -l -w .

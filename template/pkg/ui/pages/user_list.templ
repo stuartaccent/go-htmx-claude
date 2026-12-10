@@ -1,0 +1,57 @@
+package pages
+
+import (
+	"echo.go.dev/pkg/actions"
+	"echo.go.dev/pkg/storage/db/dbx"
+	"echo.go.dev/pkg/ui/components"
+	"echo.go.dev/pkg/ui/fragment"
+	userfrag "echo.go.dev/pkg/ui/fragments/user"
+	"echo.go.dev/pkg/ui/partials"
+)
+
+// UserList lists the users. more: the list stopped at utils.ListMax.
+templ UserList(page Page, users []dbx.AuthUser, more bool, search string) {
+	@PageTemplate(page) {
+		<div class="flex items-center gap-4">
+			@partials.SearchForm("", search, "#results")
+			if fragment.CanOpen(ctx, userfrag.CreateFragmentName) {
+				<button class="btn btn-primary ml-auto shrink-0 print:hidden" { (userfrag.CreateFragment{}).LoadAttrs(ctx)... } hx-target="#dialog">
+					<i data-lucide="plus" class="size-4"></i> Add User
+				</button>
+			}
+		</div>
+		<div id="results" class="grid gap-6">
+			<div class="overflow-x-auto rounded-box bg-base-100 shadow-md">
+				<table class="table table-sm">
+					<thead>
+						<tr>
+							<th>Name</th>
+							<th>Email</th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, user := range users {
+							<tr class="row-hover">
+								<td>
+									<a class="link link-hover" href={ actions.UserDetail.SafeURL(ctx, user.ID) }>{ user.Name }</a>
+									if !user.IsActive {
+										<span class="badge badge-sm badge-soft badge-warning">Inactive</span>
+									}
+								</td>
+								<td>{ user.Email }</td>
+							</tr>
+						}
+						if len(users) == 0 {
+							<tr>
+								<td colspan="2" class="py-8 text-center">
+									@components.EmptyListAction("No users to display", "Users appear here after they first sign in.")
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+			@components.ListCount(len(users), more)
+		</div>
+	}
+}

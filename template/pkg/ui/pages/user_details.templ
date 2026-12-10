@@ -1,0 +1,49 @@
+package pages
+
+import (
+	"echo.go.dev/pkg/storage/db/dbx"
+	"echo.go.dev/pkg/ui/components"
+	"echo.go.dev/pkg/ui/format"
+	"echo.go.dev/pkg/ui/fragment"
+	userfrag "echo.go.dev/pkg/ui/fragments/user"
+)
+
+templ UserDetails(page Page, user dbx.AuthUser) {
+	@PageTemplate(page) {
+		<h3 class="text-lg font-bold">Details</h3>
+		<ul class="list p-2 rounded-box bg-base-100 shadow-md">
+			@components.ListRowHeader("Details")
+			@components.ListRow("Name") {
+				<p class="font-semibold">{ user.Name }</p>
+			}
+			@components.ListRow("Email") {
+				<p class="font-semibold">{ user.Email }</p>
+			}
+			@components.ListRow("Last Login") {
+				<p class="font-semibold">{ user.LastLogin.Time.Format(format.DateTimeLayout) }</p>
+			}
+		</ul>
+		<ul class="list p-2 rounded-box bg-base-100 shadow-md relative">
+			if fragment.CanOpen(ctx, userfrag.EditFragmentName) {
+				<button
+					class="btn btn-circle btn-ghost print:hidden absolute top-4 right-4"
+					{ (userfrag.EditFragment{ID: user.ID}).LoadAttrs(ctx)... }
+					hx-target="closest ul"
+					hx-swap="outerHTML"
+				>
+					<i data-lucide="square-pen" class="size-4"></i>
+				</button>
+			}
+			@components.ListRowHeader("Access")
+			@components.ListRow("Active") {
+				<p class="font-semibold">
+					if user.IsActive {
+						Yes
+					} else {
+						No
+					}
+				</p>
+			}
+		</ul>
+	}
+}

@@ -1,0 +1,20 @@
+package partials
+
+templ SearchForm(url, value, targetID string) {
+	<div class="input w-full max-w-160 print:hidden">
+		<i data-lucide="search" class="size-4 opacity-50"></i>
+		<input
+			class="grow"
+			type="search"
+			name="search"
+			placeholder="Use * as a wildcard to match any characters (e.g., assem*1 matches assembly 1)"
+			value={ value }
+			hx-get={ url }
+			hx-target={ targetID }
+			hx-select={ targetID }
+			hx-trigger="input changed delay:500ms, search"
+			hx-swap="outerHTML"
+		/>
+		<kbd class="kbd kbd-sm">enter</kbd>
+	</div>
+}

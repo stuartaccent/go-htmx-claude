@@ -1,0 +1,39 @@
+[server]
+port = 80
+debug = false
+
+[database]
+host = "localhost"
+port = 5432
+user = "postgres"
+password = "password"
+db = "boilerplate"
+ssl_mode = "disable"  # "disable", "allow", "prefer", "require"
+max_conns = 20  # the app's pool; a page's fragments load in parallel
+
+[security]
+allow_origins = ["http://localhost"]
+hsts_max_age = 3600
+xss_protection = "1; mode=block"
+content_type_nosniff = "nosniff"
+x_frame_options = "SAMEORIGIN"
+referrer_policy = "strict-origin"
+csp_default_src = "'self'"
+csp_script_src = "'self' 'nonce-'"
+csp_style_src = "'self' 'unsafe-inline'"
+csp_img_src = "'self' data:"
+csp_font_src = "'self'"
+
+[session]
+key = "0554a06c2e376fe107203fc5b343b981044098010085a48d4825a46b1ba0c9c7"  # hex encoded 32 byte string
+enc_key = "79ae1da9f8524f304444f8f2a22f7ff3"  # hex encoded 16 byte string
+trusted_origins = []
+path = "/"
+domain = ""
+max_age = 2592000
+secure = false
+http_only = true
+same_site = 2  # Default = 1, Lax = 2, Strict = 3, None = 4
+
+[sentry]
+dsn = ""

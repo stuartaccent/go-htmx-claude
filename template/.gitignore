@@ -1,0 +1,20 @@
+# OS and editors
+.DS_Store
+.idea
+.vscode
+
+# Build and tools
+node_modules
+tmp
+__debug_bin*
+*.test
+*.out
+
+# Local config and secrets
+config.*.toml
+.env
+.env.*
+
+# Claude Code and its MCP servers
+.claude/settings.local.json
+.playwright-mcp

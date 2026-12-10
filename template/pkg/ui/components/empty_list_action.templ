@@ -1,0 +1,15 @@
+package components
+
+
+templ EmptyListAction(title, msg string) {
+	<div class="flex flex-col items-center gap-1.5 text-center text-base-content/40">
+		<i data-lucide="list" class="size-6"></i>
+		<div>
+			<p class="font-medium text-base-content/60 text-sm">{ title }</p>
+			<p class="text-xs">{ msg }</p>
+		</div>
+		<div>
+			{ children... }
+		</div>
+	</div>
+}

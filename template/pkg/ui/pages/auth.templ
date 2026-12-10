@@ -1,0 +1,44 @@
+package pages
+
+import (
+	"echo.go.dev/pkg/actions"
+	"echo.go.dev/pkg/ui/components"
+	"echo.go.dev/pkg/ui/forms"
+	"echo.go.dev/pkg/ui/layouts"
+)
+
+// GettingStarted is the sign-in page. form is the form as last posted, its
+// Next the page to return to after signing in.
+templ GettingStarted(form forms.SignIn) {
+	@layouts.Base(layouts.Layout{
+		Title:     "Getting Started",
+		BodyClass: "",
+	}) {
+		<div class="min-h-screen flex flex-col items-center justify-center p-5">
+			<div class="card w-96 bg-base-100 shadow-md max-w-full">
+				<div class="card-body">
+					<div class="flex items-center gap-4 mb-4">
+						@components.Logo("inline-flex size-[50px]")
+						<div>
+							<div class="card-title">Getting Started</div>
+							<p class="text-base-content/70 text-sm">Sign in to continue.</p>
+						</div>
+					</div>
+					<form method="post" action={ actions.AuthSignIn.SafeURL(ctx) } class="space-y-2">
+						<input type="hidden" name="next" value={ form.Next }/>
+						<fieldset class="fieldset">
+							<legend class="fieldset-legend">Email</legend>
+							<input class="input w-full" type="email" name="email" value={ form.Email } autocomplete="username" required/>
+						</fieldset>
+						<fieldset class="fieldset">
+							<legend class="fieldset-legend">Password</legend>
+							<input class="input w-full" type="password" name="password" autocomplete="current-password" required/>
+							@form.Error("Password")
+						</fieldset>
+						<button class="btn w-full btn-neutral" type="submit">Sign in</button>
+					</form>
+				</div>
+			</div>
+		</div>
+	}
+}

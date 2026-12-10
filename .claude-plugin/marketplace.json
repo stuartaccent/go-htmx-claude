@@ -1,0 +1,14 @@
+{
+  "name": "go-htmx-claude",
+  "description": "Claude tooling for Echo + templ + htmx + Postgres apps built from the go-htmx-claude template",
+  "owner": {
+    "name": "stuartaccent"
+  },
+  "plugins": [
+    {
+      "name": "go-htmx-claude",
+      "source": "./plugin",
+      "description": "Start projects from the go-htmx-claude template and take its updates; skills (pair dev, plan, fragments, DB rules) and hooks (gofmt, templ generate, generated-file guard, commit check)"
+    }
+  ]
+}

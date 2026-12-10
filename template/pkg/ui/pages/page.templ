@@ -1,0 +1,332 @@
+package pages
+
+import (
+	"context"
+	"echo.go.dev/pkg/actions"
+	"echo.go.dev/pkg/ui/components"
+	"echo.go.dev/pkg/ui/layouts"
+	"fmt"
+)
+
+templ PageTemplate(page Page) {
+	@layouts.Base(layouts.Layout{
+		Title:    page.Title,
+		UseBoost: page.User.Name != "",
+	}) {
+		<div x-data="navPrefApp()" x-init="init()" @keydown.escape.window="closeClick()" class="flex flex-col min-h-screen relative">
+			@PageNavbar(page)
+			if page.HeaderIntro != nil {
+				@page.HeaderIntro
+			}
+			if len(page.Navigation.Sections) > 0 {
+				<div class="relative flex-1 flex overflow-clip pb-14" x-ref="sidebarRow">
+					<div
+						class="flex-1 min-w-0 print:pl-0!"
+						:class="[ready ? 'transition-[padding] duration-150' : '', !isMobile && mode === 'pinned' ? (collapsed ? 'pl-20' : 'pl-64') : (!isMobile && mode === 'hover' ? 'pl-20' : 'pl-0')]"
+					>
+						<main class="@container/main p-4 grid grid-cols-1 gap-6">
+							@PageBreadcrumb(page)
+							{ children... }
+						</main>
+					</div>
+					@PageSidebar(page)
+				</div>
+			} else {
+				<main class="@container/main p-4 grid grid-cols-1 gap-6">
+					@PageBreadcrumb(page)
+					{ children... }
+				</main>
+			}
+			@components.DialogPlaceHolder()
+			@components.DialogConfirm()
+			@components.Toaster()
+			@components.Fab()
+		</div>
+	}
+}
+
+templ PageNavbar(page Page) {
+	<div class="navbar bg-base-100 border-b border-base-300 min-h-12 shrink-0 z-50 print:hidden">
+		<div class="navbar-start">
+			if len(page.Navigation.Sections) > 0 {
+				<button
+					type="button"
+					x-cloak
+					x-show="mode === 'click' || isMobile"
+					class="btn btn-circle btn-ghost btn-lg"
+					@click="openClick()"
+					aria-label="Open sidebar"
+				>
+					<i data-lucide="menu" class="size-5"></i>
+				</button>
+				<button
+					type="button"
+					x-cloak
+					x-show="!isMobile && mode === 'pinned'"
+					class="btn btn-circle btn-ghost btn-lg"
+					@click="toggleCollapsed()"
+					:aria-label="collapsed ? 'Expand sidebar' : 'Collapse sidebar'"
+				>
+					<i data-lucide="panel-left" class="size-5"></i>
+				</button>
+			}
+			<a class="btn btn-circle btn-ghost btn-lg" href={ actions.Home.SafeURL(ctx) } aria-label="Home">
+				@components.Logo("size-6")
+			</a>
+			@navMenu()
+		</div>
+		<div class="navbar-end">
+			<div class="flex items-center gap-4">
+				<a class="hidden md:block mr-4 hover:underline" href={ actions.Profile.SafeURL(ctx) } title="Profile">
+					<div class="text-right font-medium text-sm">{ page.User.Name }</div>
+					<div class="text-right text-base-content/70 text-xs">{ page.User.Email }</div>
+				</a>
+				<label class="btn btn-circle btn-ghost btn-lg swap swap-rotate" x-data aria-label="Toggle dark mode">
+					<input type="checkbox" :checked="$store.darkMode.on" @change="$store.darkMode.toggle()" value="dark"/>
+					<i data-lucide="sun" class="swap-off size-5"></i>
+					<i data-lucide="moon" class="swap-on size-5"></i>
+				</label>
+				<button
+					class="btn btn-circle btn-ghost btn-lg"
+					hx-post={ actions.AuthLogout.SafeURL(ctx) }
+					hx-swap="none"
+					aria-label="Logout"
+				>
+					<i data-lucide="log-out" class="size-5"></i>
+				</button>
+			</div>
+		</div>
+	</div>
+}
+
+// allowedSections is sections with only the links the user may follow; a
+// section with none is left out.
+func allowedSections(ctx context.Context, sections []PageNavSection) []PageNavSection {
+	var result []PageNavSection
+	for _, section := range sections {
+		if items := section.GetItems(ctx); len(items) > 0 {
+			result = append(result, PageNavSection{Title: section.Title, Items: items})
+		}
+	}
+	return result
+}
+
+// navMenu is the navbar's menu, its sections side by side. A user with no
+// links at all doesn't get it.
+templ navMenu() {
+	if sections := allowedSections(ctx, NavMenu); len(sections) > 0 {
+		<div class="megamenu megamenu-full" id="nav-megamenu" popover>
+			<span class="megamenu-active"></span>
+			<button popovertarget="nav-menu">Menu</button>
+			<div id="nav-menu" popover>
+				<ul class="menu menu-horizontal flex-wrap p-4">
+					for _, section := range sections {
+						<li class="min-w-60">
+							<h2 class="menu-title">{ section.Title }</h2>
+							<ul>
+								for _, item := range section.Items {
+									<li><a href={ item.Action.SafeURL(ctx, item.Args...) } { item.linkAttrs()... }>{ item.Title }</a></li>
+								}
+							</ul>
+						</li>
+					}
+				</ul>
+			</div>
+		</div>
+	}
+}
+
+templ PageBreadcrumb(page Page) {
+	if len(page.Breadcrumb) > 0 {
+		<div class="print:hidden">
+			<nav id="breadcrumb" class="breadcrumbs text-sm" aria-label="breadcrumb navigation">
+				<ul>
+					for _, item := range page.Breadcrumb {
+						if item.Action.Allowed(ctx) {
+							<li><a href={ item.Action.SafeURL(ctx, item.Args...) } { item.linkAttrs()... }>{ item.Title }</a></li>
+						}
+					}
+				</ul>
+			</nav>
+		</div>
+	}
+}
+
+templ SidebarMenu(page Page, currentMode string) {
+	<ul class="menu w-full p-2 [--menu-active-bg:color-mix(in_oklab,var(--color-base-content)_10%,transparent)] [--menu-active-fg:var(--color-base-content)]">
+		for _, section := range page.Navigation.GetSections(ctx) {
+			if len(section.Items) > 0 {
+				if section.Title != "" {
+					if currentMode == "pinned" {
+						<li x-show="!collapsed" class="menu-title truncate p-2 pb-1">{ section.Title }</li>
+						<li x-show="collapsed" class="h-px bg-base-300 my-1 mx-3" role="separator"></li>
+					} else if currentMode == "hover" {
+						<li x-show="expanded" class="menu-title truncate p-2 pb-1">{ section.Title }</li>
+						<li x-show="!expanded" class="h-px bg-base-300 my-1 mx-3" role="separator"></li>
+					} else {
+						<li class="menu-title truncate p-2 pb-1">{ section.Title }</li>
+					}
+				}
+				for _, item := range section.Items {
+					<li>
+						if currentMode == "pinned" {
+							<a
+								href={ item.Action.SafeURL(ctx, item.Args...) }
+								{ item.linkAttrs()... }
+								class={ templ.KV("menu-active", item.Current) }
+								:class="collapsed ? 'justify-center px-0' : ''"
+								title={ item.Title }
+								if item.Current {
+									aria-current="page"
+								}
+							>
+								<i data-lucide={ item.SidebarIcon() } class="size-4 shrink-0"></i>
+								<span x-show="!collapsed" class="truncate">{ item.Title }</span>
+							</a>
+						} else if currentMode == "hover" {
+							<a
+								href={ item.Action.SafeURL(ctx, item.Args...) }
+								{ item.linkAttrs()... }
+								class={ templ.KV("menu-active", item.Current) }
+								:class="!expanded ? 'justify-center px-0' : ''"
+								title={ item.Title }
+								if item.Current {
+									aria-current="page"
+								}
+							>
+								<i data-lucide={ item.SidebarIcon() } class="size-4 shrink-0"></i>
+								<span x-show="expanded" class="truncate">{ item.Title }</span>
+							</a>
+						} else {
+							<a
+								href={ item.Action.SafeURL(ctx, item.Args...) }
+								{ item.linkAttrs()... }
+								class={ templ.KV("menu-active", item.Current) }
+								@click="closeClick()"
+								title={ item.Title }
+								if item.Current {
+									aria-current="page"
+								}
+							>
+								<i data-lucide={ item.SidebarIcon() } class="size-4 shrink-0"></i>
+								<span class="truncate">{ item.Title }</span>
+							</a>
+						}
+					</li>
+				}
+			}
+		}
+	</ul>
+}
+
+templ PageSidebar(page Page) {
+	<!-- PINNED sidebar -->
+	<nav
+		aria-label="Main Navigation"
+		x-cloak
+		x-show="!isMobile && mode === 'pinned'"
+		class="absolute inset-y-0 left-0 p-4 pr-0 transition-[width] duration-150 z-20 print:hidden"
+		:class="collapsed ? 'w-20' : 'w-64'"
+	>
+		<div class="sticky top-4 flex flex-col rounded-box bg-base-100 shadow-md overflow-hidden" :style="sidebarHeight">
+			<div class="flex-1 min-h-0 overflow-y-auto overflow-x-hidden [scrollbar-width:thin]">
+				@SidebarMenu(page, "pinned")
+			</div>
+			@sidebarFooter("pinned")
+		</div>
+	</nav>
+	<!-- HOVER sidebar -->
+	<nav
+		aria-label="Main Navigation"
+		x-cloak
+		x-show="!isMobile && mode === 'hover'"
+		x-data="{ expanded: false }"
+		class="absolute inset-y-0 left-0 z-40 p-4 pr-0 transition-[width] duration-150 print:hidden"
+		:class="expanded ? 'w-64' : 'w-20'"
+		@mouseenter="expanded = true"
+		@mouseleave="expanded = false"
+		@focusin="expanded = true"
+		@focusout="expanded = false"
+	>
+		<div class="sticky top-4 flex flex-col rounded-box bg-base-100 shadow-md overflow-hidden" :class="expanded ? 'shadow-xl' : ''" :style="sidebarHeight">
+			<div class="flex-1 min-h-0 overflow-y-auto overflow-x-hidden [scrollbar-width:thin]">
+				@SidebarMenu(page, "hover")
+			</div>
+			@sidebarFooter("hover")
+		</div>
+	</nav>
+	<!-- CLICK backdrop + sidebar -->
+	<div
+		x-cloak
+		x-show="(mode === 'click' || isMobile) && clickOpen"
+		x-transition.opacity
+		@click="closeClick()"
+		class="fixed inset-0 bg-black/30 z-40 print:hidden"
+		aria-hidden="true"
+	></div>
+	<nav
+		aria-label="Main Navigation"
+		x-cloak
+		x-show="(mode === 'click' || isMobile) && clickOpen"
+		x-transition:enter="transition ease-out duration-200"
+		x-transition:enter-start="-translate-x-full"
+		x-transition:enter-end="translate-x-0"
+		x-transition:leave="transition ease-in duration-150"
+		x-transition:leave-start="translate-x-0"
+		x-transition:leave-end="-translate-x-full"
+		class="fixed inset-y-0 left-0 z-60 w-64 bg-base-200 border-r border-base-300 flex flex-col shadow-xl print:hidden"
+	>
+		<div class="flex items-center justify-between p-2 border-b border-base-300">
+			<span class="text-xs font-semibold uppercase text-base-content/60 px-2">Menu</span>
+			<button type="button" class="btn btn-square btn-ghost btn-sm" @click="closeClick()" aria-label="Close sidebar">
+				<i data-lucide="x" class="size-4"></i>
+			</button>
+		</div>
+		<div class="flex-1 overflow-y-auto">
+			@SidebarMenu(page, "click")
+		</div>
+		@sidebarFooter("click")
+	</nav>
+}
+
+var footerButtons = []struct {
+	Mode string
+	Icon string
+	Tip  string
+}{
+	{"pinned", "pin", "Always open"},
+	{"hover", "mouse-pointer-2", "Auto-hide on hover"},
+	{"click", "panel-left-open", "Auto-hide on click"},
+}
+
+// sidebarFooter is the sidebar's mode buttons, shown only while the sidebar
+// is expanded: collapsed (or a hover sidebar not hovered) it has no room.
+templ sidebarFooter(currentMode string) {
+	<div
+		class="mt-auto border-t border-base-300 p-2 flex justify-center shrink-0"
+		if currentMode == "pinned" {
+			x-show="!collapsed"
+		}
+		else
+		if currentMode == "hover" {
+			x-show="expanded"
+		} else {
+			x-show="!isMobile"
+		}
+	>
+		<div class="join">
+			for _, btn := range footerButtons {
+				<button
+					type="button"
+					class="btn btn-sm join-item tooltip tooltip-top"
+					:class={ fmt.Sprintf("mode === '%s' ? 'btn-active' : 'btn-ghost'", btn.Mode) }
+					data-tip={ btn.Tip }
+					@click={ fmt.Sprintf("setMode('%s')", btn.Mode) }
+					aria-label={ btn.Tip }
+				>
+					<i data-lucide={ btn.Icon } class="size-4"></i>
+				</button>
+			}
+		</div>
+	</div>
+}

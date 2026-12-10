@@ -1,0 +1,9 @@
+package actions
+
+
+// If will only render its children if the user has permission for the specified action.
+templ (a SiteAction) If() {
+	if a.Allowed(ctx) {
+		{ children... }
+	}
+}

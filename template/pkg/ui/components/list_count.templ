@@ -1,0 +1,15 @@
+package components
+
+import "echo.go.dev/pkg/ui/format"
+
+// ListCount is a searchable list's result count or, when the list stopped at
+// utils.ListMax, a note to narrow the search.
+templ ListCount(count int, more bool) {
+	<p class="text-sm text-base-content/70">
+		if more {
+			Showing the first { format.Thousands(int64(count)) }. Add a word to narrow it down.
+		} else {
+			{ format.Plural(count, "result", "results") }
+		}
+	</p>
+}

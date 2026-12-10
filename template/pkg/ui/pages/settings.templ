@@ -1,0 +1,33 @@
+package pages
+
+import (
+	"echo.go.dev/pkg/storage/db/dbx"
+	"echo.go.dev/pkg/ui/components"
+	"echo.go.dev/pkg/ui/fragment"
+	settingsfrag "echo.go.dev/pkg/ui/fragments/settings"
+)
+
+// Settings is the settings page.
+templ Settings(page Page, s dbx.AppSetting) {
+	@PageTemplate(page) {
+		<h3 class="text-lg font-bold">Settings</h3>
+		<ul class="list p-2 rounded-box bg-base-100 shadow-md relative">
+			@components.ListRowHeader("General")
+			if fragment.CanOpen(ctx, settingsfrag.GeneralFragmentName) {
+				<button class="btn btn-circle btn-ghost print:hidden absolute top-4 right-4" { (settingsfrag.GeneralFragment{}).LoadAttrs(ctx)... } hx-target="#dialog">
+					<i data-lucide="square-pen" class="size-4"></i>
+				</button>
+			}
+			@components.ListRow("Site Name") {
+				<p>{ s.SiteName }</p>
+			}
+			@components.ListRow("Support Email") {
+				if s.SupportEmail.Valid {
+					<p>{ s.SupportEmail.String }</p>
+				} else {
+					<p>-</p>
+				}
+			}
+		</ul>
+	}
+}

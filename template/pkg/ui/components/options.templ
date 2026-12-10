@@ -1,0 +1,20 @@
+package components
+
+// Options is the <option> list an options endpoint returns, loaded into a
+// <select> or <datalist> with hx-get. Options with a Group are listed under
+// it in an <optgroup>.
+templ Options(opts []Option) {
+	for _, g := range groupOptions(opts) {
+		if g.name == "" {
+			for _, o := range g.opts {
+				<option value={ o.Value }>{ o.Label }</option>
+			}
+		} else {
+			<optgroup label={ g.name }>
+				for _, o := range g.opts {
+					<option value={ o.Value }>{ o.Label }</option>
+				}
+			</optgroup>
+		}
+	}
+}

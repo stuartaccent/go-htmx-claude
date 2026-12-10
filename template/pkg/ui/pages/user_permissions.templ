@@ -1,0 +1,40 @@
+package pages
+
+import (
+	"echo.go.dev/pkg/auth"
+	"echo.go.dev/pkg/storage/db/dbx"
+	"echo.go.dev/pkg/ui/components"
+	"echo.go.dev/pkg/ui/fragment"
+	userfrag "echo.go.dev/pkg/ui/fragments/user"
+)
+
+templ UserPermissions(page Page, user dbx.AuthUser) {
+	@PageTemplate(page) {
+		<h3 class="text-lg font-bold">Permissions</h3>
+		<ul class="list p-2 rounded-box bg-base-100 shadow-md relative">
+			if fragment.CanOpen(ctx, userfrag.PermissionsEditFragmentName) {
+				<button
+					class="btn btn-circle btn-ghost print:hidden absolute top-4 right-4"
+					{ (userfrag.PermissionsEditFragment{ID: user.ID}).LoadAttrs(ctx)... }
+					hx-target="closest ul"
+					hx-swap="outerHTML"
+				>
+					<i data-lucide="square-pen" class="size-4"></i>
+				</button>
+			}
+			@components.ListRowHeader("Permissions")
+			@components.ListRow("Granted") {
+				<ul class="space-y-2">
+					for _, option := range auth.AllPermissions {
+						if auth.HasPermission(auth.Permission(user.Permissions), option.Permission) {
+							<li class="font-semibold">{ option.Name }</li>
+						}
+					}
+					if user.Permissions == 0 {
+						<li>-</li>
+					}
+				</ul>
+			}
+		</ul>
+	}
+}

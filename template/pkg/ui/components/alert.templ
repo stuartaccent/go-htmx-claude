@@ -1,0 +1,18 @@
+package components
+
+// AlertSuccess is a toast confirming a save the page doesn't otherwise show.
+templ AlertSuccess(msg string) {
+	<div hx-swap-oob="beforeend:#toaster">
+		<div class="alert alert-success" x-data="autoDismiss(5000)">
+			<span>{ msg }</span>
+		</div>
+	</div>
+}
+
+templ AlertError(msg string) {
+	<div hx-swap-oob="beforeend:#toaster">
+		<div class="alert alert-error" x-data="autoDismiss(5000)">
+			<span>{ msg }</span>
+		</div>
+	</div>
+}

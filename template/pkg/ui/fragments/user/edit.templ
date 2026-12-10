@@ -1,0 +1,49 @@
+package user
+
+import (
+	"fmt"
+
+	"echo.go.dev/pkg/actions"
+	"echo.go.dev/pkg/ui/components"
+	"echo.go.dev/pkg/ui/fragment"
+)
+
+templ (f *EditFragment) view() {
+	<form
+		class="space-y-4"
+		if fragment.Editable(ctx) {
+			hx-post={ actions.FragmentSubmit.SafeURL(ctx) }
+			hx-swap="outerHTML"
+		}
+	>
+		<input type="hidden" name="component" value={ EditFragmentName }/>
+		<input type="hidden" name="id" value={ fmt.Sprint(f.ID) }/>
+		<ul class="list p-2 rounded-box bg-base-100 shadow-md">
+			@components.ListRowHeader("Access")
+			@components.ListRow("Active") {
+				<fieldset class="fieldset p-0">
+					<select class="select w-1/2" name="is_active">
+						<option value="true" selected?={ f.form.IsActive }>Yes</option>
+						<option value="false" selected?={ !f.form.IsActive }>No</option>
+					</select>
+					<p class="label">Only an active user can use the system.</p>
+					@f.form.Error("IsActive")
+				</fieldset>
+			}
+			if fragment.Editable(ctx) {
+				@components.ListRow("New Password") {
+					<fieldset class="fieldset p-0">
+						<input class="input w-1/2" type="password" name="new_password" autocomplete="new-password" minlength="12"/>
+						<p class="label">Leave empty to keep it. A new one signs them out everywhere.</p>
+						@f.form.Error("NewPassword")
+					</fieldset>
+				}
+			}
+			if fragment.Editable(ctx) {
+				@components.ListRow("") {
+					<button class="btn btn-primary" type="submit">Save</button>
+				}
+			}
+		</ul>
+	</form>
+}

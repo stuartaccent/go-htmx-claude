@@ -1,0 +1,241 @@
+#!/bin/sh
+# go-htmx-claude: start projects from go-htmx-claude's template and bring its later
+# changes into them.
+#
+#   go-htmx-claude status          SessionStart hook: say if template changes are waiting
+#   go-htmx-claude init <dir>      copy the template into <dir> (new or empty)
+#   go-htmx-claude update [rev]    merge the template's changes since .go-htmx-claude (default origin/main)
+#   go-htmx-claude pending         list the template commits waiting for this project
+#
+# A project records the go-htmx-claude commit it last took on the first line of
+# .go-htmx-claude; any further lines are "<template path> <project path>" for
+# template files kept under another name here (renumbered migrations). An
+# update three-way merges each template file changed since then into the
+# project's copy (git merge-file), so the project's own changes stay; where
+# both changed the same lines it leaves conflict markers to resolve.
+#
+# The go-htmx-claude clone used is $GO_HTMX_CLAUDE_DIR, else ~/.cache/go-htmx-claude
+# (cloned on first use). Only its origin/main is read, so a working checkout
+# with local edits is fine.
+set -u
+
+remote=https://github.com/stuartaccent/go-htmx-claude.git
+repo=${GO_HTMX_CLAUDE_DIR:-$HOME/.cache/go-htmx-claude}
+project=${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}
+
+die() {
+	echo "go-htmx-claude: $*" >&2
+	exit 1
+}
+
+# fetch brings the clone up to date, giving up quietly after a few seconds
+# offline: the last fetch is then what's compared.
+fetch() {
+	if [ ! -d "$repo/.git" ] && [ ! -f "$repo/HEAD" ]; then
+		mkdir -p "$(dirname "$repo")"
+		GIT_TERMINAL_PROMPT=0 GIT_HTTP_LOW_SPEED_LIMIT=1 GIT_HTTP_LOW_SPEED_TIME=5 git clone --quiet "$remote" "$repo" || die "can't clone $remote into $repo"
+	fi
+	GIT_TERMINAL_PROMPT=0 GIT_HTTP_LOW_SPEED_LIMIT=1 GIT_HTTP_LOW_SPEED_TIME=5 git -C "$repo" fetch --quiet origin 2>/dev/null || true
+}
+
+base() {
+	[ -f "$project/.go-htmx-claude" ] || die "no .go-htmx-claude in $project: not a go-htmx-claude project"
+	b=$(head -1 "$project/.go-htmx-claude" | tr -d '[:space:]')
+	git -C "$repo" cat-file -e "$b^{commit}" 2>/dev/null || die ".go-htmx-claude names $b, which $repo doesn't have"
+	echo "$b"
+}
+
+# pending lists the commits since base that touch the template, oldest first.
+pending() {
+	git -C "$repo" log --reverse --format='%h %s' "$1..${2:-origin/main}" -- template/
+}
+
+cmd_status() {
+	[ -f "$project/.go-htmx-claude" ] || exit 0
+	fetch
+	b=$(base 2>/dev/null) || exit 0
+	list=$(pending "$b")
+	[ -n "$list" ] || exit 0
+	n=$(echo "$list" | wc -l | tr -d ' ')
+	msg="go-htmx-claude: $n template change(s) since this project last updated. Run /go-htmx-claude:update to take them."
+	jq -n --arg msg "$msg" --arg ctx "$msg
+$list" '{systemMessage: $msg, hookSpecificOutput: {hookEventName: "SessionStart", additionalContext: $ctx}}'
+}
+
+cmd_pending() {
+	fetch
+	pending "$(base)" "${1:-origin/main}"
+}
+
+cmd_init() {
+	dir=${1:-}
+	[ -n "$dir" ] || die "usage: go-htmx-claude init <dir>"
+	if [ -e "$dir" ] && [ -n "$(ls -A "$dir" 2>/dev/null)" ]; then
+		die "$dir isn't empty"
+	fi
+	fetch
+	rev=$(git -C "$repo" rev-parse origin/main) || die "no origin/main in $repo"
+	mkdir -p "$dir"
+	git -C "$repo" archive --format=tar "$rev:template" | tar -x -C "$dir" || die "can't copy the template"
+	# Fresh session and encryption keys, each the length of the template's.
+	c="$dir/config.toml"
+	awk '/^(key|enc_key) = "[0-9a-f]+"/ {
+		match($0, /"[0-9a-f]+"/); n = (RLENGTH - 2) / 2
+		cmd = "openssl rand -hex " n
+		if ((cmd | getline h) <= 0) exit 1
+		close(cmd)
+		sub(/"[0-9a-f]+"/, "\"" h "\"")
+	} 1' "$c" >"$c.new" && mv "$c.new" "$c" || die "can't generate keys in $c"
+	echo "$rev" >"$dir/.go-htmx-claude"
+	echo "$rev"
+}
+
+# setbase records rev as the commit last taken, keeping the renames.
+setbase() {
+	{
+		echo "$1"
+		tail -n +2 .go-htmx-claude
+	} >.go-htmx-claude.new
+	mv .go-htmx-claude.new .go-htmx-claude
+}
+
+# localpath is where this project keeps the template's file f.
+localpath() {
+	m=$(tail -n +2 .go-htmx-claude | awk -v f="$1" '$1 == f { print $2 }')
+	echo "${m:-$1}"
+}
+
+# generated is true for files the update regenerates rather than merges.
+generated() {
+	case "$1" in
+	*_templ.go | pkg/storage/db/dbx/* | pkg/static/public/css/* | pkg/static/public/js/* | go.sum) return 0 ;;
+	esac
+	return 1
+}
+
+cmd_update() {
+	cd "$project" || die "can't cd to $project"
+	[ -z "$(git status --porcelain)" ] || die "commit or stash this project's changes first: an update must start clean"
+	fetch
+	b=$(base)
+	new=$(git -C "$repo" rev-parse "${1:-origin/main}") || die "no ${1:-origin/main} in $repo"
+	if [ "$b" = "$new" ] || [ -z "$(pending "$b" "$new")" ]; then
+		echo "Up to date with go-htmx-claude $(git -C "$repo" rev-parse --short "$new")."
+		setbase "$new"
+		exit 0
+	fi
+
+	tmp=$(mktemp -d)
+	trap 'rm -rf "$tmp"' EXIT
+	clean= conflict= added= removed= kept= missing= regen= migrations= renumbered=
+
+	# A template migration added since base goes after this project's own,
+	# so number them past the project's highest. Up and down share a number.
+	next=$(ls pkg/storage/db/migrations 2>/dev/null | sed -n 's/^\([0-9]\{6\}\)_.*/\1/p' | sort -n | tail -1)
+	next=$(expr "${next:-0}" + 0)
+
+	git -C "$repo" diff --no-renames --name-status "$b" "$new" -- template/ >"$tmp/changes"
+	while IFS="	" read -r st path; do
+		f=${path#template/}
+		t=$f
+		f=$(localpath "$t")
+		if generated "$f"; then
+			regen="$regen $f"
+			continue
+		fi
+		case "$st" in
+		A)
+			git -C "$repo" show "$new:$path" >"$tmp/new"
+			case "$f" in
+			pkg/storage/db/migrations/[0-9]*)
+				stem=$(basename "$f")
+				stem=${stem%.up.sql}
+				stem=${stem%.down.sql}
+				num=$(grep "^$stem " "$tmp/renum" 2>/dev/null | cut -d' ' -f2)
+				if [ -z "$num" ]; then
+					next=$((next + 1))
+					num=$(printf '%06d' "$next")
+					echo "$stem $num" >>"$tmp/renum"
+				fi
+				dest="pkg/storage/db/migrations/$num$(basename "$f" | cut -c7-)"
+				cp "$tmp/new" "$dest"
+				echo "$t $dest" >>.go-htmx-claude
+				renumbered="$renumbered $f->$dest"
+				continue
+				;;
+			esac
+			if [ ! -e "$f" ]; then
+				mkdir -p "$(dirname "$f")"
+				cp "$tmp/new" "$f"
+				added="$added $f"
+			elif cmp -s "$tmp/new" "$f"; then
+				clean="$clean $f"
+			else
+				: >"$tmp/base"
+				if git merge-file -L "this project" -L "go-htmx-claude base" -L "go-htmx-claude new" "$f" "$tmp/base" "$tmp/new"; then
+					clean="$clean $f"
+				else
+					conflict="$conflict $f"
+				fi
+			fi
+			;;
+		M)
+			case "$f" in
+			pkg/storage/db/migrations/*) migrations="$migrations $f" ;;
+			esac
+			if [ ! -e "$f" ]; then
+				missing="$missing $f"
+				continue
+			fi
+			git -C "$repo" show "$b:$path" >"$tmp/base"
+			git -C "$repo" show "$new:$path" >"$tmp/new"
+			if git merge-file -L "this project" -L "go-htmx-claude base" -L "go-htmx-claude new" "$f" "$tmp/base" "$tmp/new"; then
+				clean="$clean $f"
+			else
+				conflict="$conflict $f"
+			fi
+			;;
+		D)
+			[ -e "$f" ] || continue
+			git -C "$repo" show "$b:$path" >"$tmp/base"
+			if cmp -s "$tmp/base" "$f"; then
+				rm "$f"
+				removed="$removed $f"
+			else
+				kept="$kept $f"
+			fi
+			;;
+		esac
+	done <"$tmp/changes"
+
+	setbase "$new"
+
+	echo "go-htmx-claude update $(git -C "$repo" rev-parse --short "$b")..$(git -C "$repo" rev-parse --short "$new")"
+	echo
+	echo "Changes taken:"
+	pending "$b" "$new" | sed 's/^/  /'
+	report() {
+		[ -n "$2" ] || return 0
+		echo
+		echo "$1"
+		for x in $2; do echo "  $x"; done
+	}
+	report "Merged cleanly:" "$clean"
+	report "CONFLICTS, markers left in the file (<<<<<<< this project):" "$conflict"
+	report "Added:" "$added"
+	report "New template migrations, numbered after this project's:" "$renumbered"
+	report "Template migrations changed (if this project's database already ran one, move the change into a new migration instead):" "$migrations"
+	report "Removed (unchanged here, deleted in go-htmx-claude):" "$removed"
+	report "Deleted in go-htmx-claude but changed here, so kept: decide whether to delete:" "$kept"
+	report "Changed in go-htmx-claude but not in this project (deleted here?), skipped:" "$missing"
+	report "Generated, not merged: regenerate them:" "$regen"
+	[ -z "$conflict" ] || exit 3
+}
+
+case "${1:-}" in
+status) cmd_status ;;
+pending) shift; cmd_pending "$@" ;;
+init) shift; cmd_init "$@" ;;
+update) shift; cmd_update "$@" ;;
+*) die "usage: go-htmx-claude status | pending | init <dir> | update [rev]" ;;
+esac

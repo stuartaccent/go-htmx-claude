@@ -1,0 +1,11 @@
+package pages
+
+// RootPage is the home page: the welcome, faint, in the middle of the page,
+// behind whatever the app adds later.
+templ RootPage(page Page) {
+	@PageTemplate(page) {
+		<div class="min-h-[70vh] grid place-items-center pointer-events-none select-none">
+			<h1 class="text-center text-2xl font-bold text-base-content/15">Welcome, { page.User.Name }</h1>
+		</div>
+	}
+}

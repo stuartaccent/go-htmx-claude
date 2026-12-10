@@ -1,0 +1,196 @@
+@import "tailwindcss" source(none);
+
+@source "../";
+
+@plugin "daisyui" {
+    themes: light --default, dark --prefersdark;
+}
+
+@layer base {
+    body {
+        @apply min-h-screen bg-base-300 antialiased print:bg-transparent;
+    }
+
+    /* No spinner arrows on number inputs: they crowd narrow cells and
+       nudge values by accident. Typing and the arrow keys still work.
+       display: none rather than appearance: none, which keeps the button's
+       space and eats the input's right padding in Chrome. */
+    input[type="number"] {
+        -moz-appearance: textfield;
+    }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+        display: none;
+    }
+
+    /* Page links (hx-boost, layouts/base.templ) cross-fade instead of
+       flashing. The default 250ms reads as lag; fragments don't transition. */
+    ::view-transition-group(root),
+    ::view-transition-old(root),
+    ::view-transition-new(root) {
+        animation-duration: 120ms;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        ::view-transition-group(*),
+        ::view-transition-old(*),
+        ::view-transition-new(*) {
+            animation: none;
+        }
+    }
+}
+
+@layer utilities.daisyui.component {
+
+    .input,
+    .select {
+        @apply w-full;
+    }
+}
+
+@layer utilities {
+    [x-cloak] {
+        display: none !important;
+    }
+}
+
+/* Print optimizations to ensure tables fit on a page */
+@media print {
+    .print\:hidden {
+        display: none !important;
+    }
+
+    @page {
+        size: A4 landscape;
+        margin: 12mm;
+    }
+
+    body {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+
+    /* Remove horizontal scroll wrappers in print */
+    .overflow-x-auto {
+        @apply overflow-x-visible;
+    }
+
+    /* Make tables fill the page width and wrap content to fit */
+    table {
+        @apply table-fixed w-full;
+    }
+
+    /* Ensure table cells break and don't overflow */
+    th,
+    td {
+        @apply break-all break-inside-avoid;
+    }
+
+    /* Avoid breaking table rows across pages */
+    tr {
+        @apply break-inside-avoid;
+    }
+
+    thead {
+        @apply table-header-group;
+    }
+
+    tfoot {
+        @apply table-footer-group;
+    }
+}
+
+/* The business rules pages: markdown rendered from support/rules/ */
+@layer components {
+    .rules-doc {
+        @apply max-w-5xl text-sm leading-relaxed;
+    }
+
+    .rules-doc h1 {
+        @apply text-2xl font-bold mb-4;
+    }
+
+    .rules-doc h2 {
+        @apply text-lg font-bold mt-8 mb-3;
+    }
+
+    .rules-doc h3 {
+        @apply font-bold mt-6 mb-2;
+    }
+
+    .rules-doc p,
+    .rules-doc ul,
+    .rules-doc ol,
+    .rules-doc table {
+        @apply mb-3;
+    }
+
+    .rules-doc ul {
+        @apply list-disc pl-6;
+    }
+
+    /* Space the rules apart, so each one's sub-points stay with it */
+    .rules-doc>ul>li+li {
+        @apply mt-2;
+    }
+
+    .rules-doc ol {
+        @apply list-decimal pl-6;
+    }
+
+    .rules-doc li>ul,
+    .rules-doc li>ol {
+        @apply my-1;
+    }
+
+    .rules-doc a {
+        @apply font-medium underline;
+    }
+
+    /* Mostly constraint and function names for developers: keep them quiet */
+    .rules-doc code {
+        @apply font-mono text-xs text-base-content/60;
+    }
+
+    .rules-tag {
+        @apply badge badge-xs font-medium align-middle;
+    }
+
+    .rules-tag+.rules-tag {
+        @apply ml-1;
+    }
+
+    .rules-tag-db {
+        @apply badge-soft badge-info;
+    }
+
+    .rules-tag-app {
+        @apply badge-soft badge-secondary;
+    }
+
+    .rules-tag-seed {
+        @apply badge-soft badge-accent;
+    }
+
+    /* Soft neutral is dark text on a dark tint in the dark theme */
+    .rules-tag-ui {
+        @apply badge-ghost;
+    }
+
+    .rules-tag-none {
+        @apply badge-soft badge-warning;
+    }
+
+    .rules-doc table {
+        @apply block overflow-x-auto;
+    }
+
+    .rules-doc th,
+    .rules-doc td {
+        @apply border border-base-300 px-3 py-1.5 text-left align-top;
+    }
+
+    .rules-doc th {
+        @apply bg-base-200;
+    }
+}

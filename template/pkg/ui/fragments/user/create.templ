@@ -1,0 +1,44 @@
+package user
+
+import (
+	"echo.go.dev/pkg/actions"
+	"echo.go.dev/pkg/ui/components"
+	"echo.go.dev/pkg/ui/fragment"
+)
+
+templ (f *CreateFragment) view() {
+	@components.Dialog("Add User", true) {
+		<form
+			class="space-y-4"
+			if fragment.Editable(ctx) {
+				hx-post={ actions.FragmentSubmit.SafeURL(ctx) }
+				hx-target="#form-dialog"
+				hx-swap="outerHTML"
+			}
+		>
+			<input type="hidden" name="component" value={ CreateFragmentName }/>
+			<fieldset class="fieldset">
+				<legend class="fieldset-legend">Name</legend>
+				<input class="input w-full" type="text" name="name" value={ f.form.Name } maxlength="200" required/>
+				@f.form.Error("Name")
+			</fieldset>
+			<fieldset class="fieldset">
+				<legend class="fieldset-legend">Email</legend>
+				<input class="input w-full" type="email" name="email" value={ f.form.Email } maxlength="255" required/>
+				<p class="label">They sign in with this; it can't be changed later.</p>
+				@f.form.Error("Email")
+			</fieldset>
+			<fieldset class="fieldset">
+				<legend class="fieldset-legend">Password</legend>
+				<input class="input w-full" type="password" name="password" autocomplete="new-password" minlength="12" required/>
+				<p class="label">At least 12 characters. Give it to them; they can change it once signed in.</p>
+				@f.form.Error("Password")
+			</fieldset>
+			if fragment.Editable(ctx) {
+				<div class="flex justify-end">
+					<button class="btn btn-primary" type="submit">Add</button>
+				</div>
+			}
+		</form>
+	}
+}

@@ -1,0 +1,37 @@
+package settings
+
+import (
+	"echo.go.dev/pkg/actions"
+	"echo.go.dev/pkg/ui/components"
+	"echo.go.dev/pkg/ui/fragment"
+)
+
+templ (f *GeneralFragment) view() {
+	@components.Dialog("General", true) {
+		<form
+			class="space-y-4"
+			if fragment.Editable(ctx) {
+				hx-post={ actions.FragmentSubmit.SafeURL(ctx) }
+				hx-target="#form-dialog"
+				hx-swap="outerHTML"
+			}
+		>
+			<input type="hidden" name="component" value={ GeneralFragmentName }/>
+			<fieldset class="fieldset">
+				<legend class="fieldset-legend">Site Name</legend>
+				<input class="input w-full" type="text" name="site_name" value={ f.form.SiteName } required/>
+				@f.form.Error("SiteName")
+			</fieldset>
+			<fieldset class="fieldset">
+				<legend class="fieldset-legend">Support Email</legend>
+				<input class="input w-full" type="email" name="support_email" value={ f.form.SupportEmail }/>
+				@f.form.Error("SupportEmail")
+			</fieldset>
+			if fragment.Editable(ctx) {
+				<div class="flex justify-end">
+					<button class="btn btn-primary" type="submit">Save</button>
+				</div>
+			}
+		</form>
+	}
+}

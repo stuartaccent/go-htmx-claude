@@ -1,0 +1,40 @@
+package layouts
+
+import "echo.go.dev/pkg/static"
+
+type Layout struct {
+	Title     string
+	BodyClass string
+	UseBoost  bool
+}
+
+script initDarkTheme() {
+    const dark = localStorage.getItem("darkMode_on") !== "false"
+    document.documentElement.setAttribute('data-theme', dark ? "dark" : "light")
+}
+
+templ Base(l Layout) {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="UTF-8"/>
+			<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+			<meta name="description" content="Boilerplate."/>
+			<title>Boilerplate - { l.Title }</title>
+			@initDarkTheme()
+			<link rel="stylesheet" href={ static.URL("css/global.css") }/>
+			<script src={ static.URL("js/htmx.js") } defer></script>
+			<script src={ static.URL("js/alpine.js") } defer></script>
+			<script src={ static.URL("js/lucide.js") } defer></script>
+			<link rel="icon" type="image/svg+xml" href={ static.URL("favicon.svg") }/>
+		</head>
+		<body
+			class={ l.BodyClass }
+			if l.UseBoost {
+				hx-boost:inherited="swap:outerSync transition:true"
+			}
+		>
+			{ children... }
+		</body>
+	</html>
+}

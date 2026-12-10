@@ -1,0 +1,49 @@
+package user
+
+import (
+	"fmt"
+
+	"echo.go.dev/pkg/actions"
+	"echo.go.dev/pkg/auth"
+	"echo.go.dev/pkg/ui/components"
+	"echo.go.dev/pkg/ui/fragment"
+)
+
+templ (f *PermissionsEditFragment) view() {
+	<form
+		class="space-y-4"
+		if fragment.Editable(ctx) {
+			hx-post={ actions.FragmentSubmit.SafeURL(ctx) }
+			hx-swap="outerHTML"
+		}
+	>
+		<input type="hidden" name="component" value={ PermissionsEditFragmentName }/>
+		<input type="hidden" name="id" value={ fmt.Sprint(f.ID) }/>
+		<ul class="list p-2 rounded-box bg-base-100 shadow-md">
+			@components.ListRowHeader("Permissions")
+			@components.ListRow("Granted") {
+				<ul class="space-y-2">
+					for _, option := range auth.AllPermissions {
+						<li>
+							<label class="flex items-center gap-4">
+								<input
+									class="checkbox"
+									type="checkbox"
+									name="permissions"
+									value={ fmt.Sprint(uint64(option.Permission)) }
+									checked?={ auth.HasPermission(f.perms, option.Permission) }
+								/>
+								{ option.Name }
+							</label>
+						</li>
+					}
+				</ul>
+			}
+			if fragment.Editable(ctx) {
+				@components.ListRow("") {
+					<button class="btn btn-primary" type="submit">Save</button>
+				}
+			}
+		</ul>
+	</form>
+}

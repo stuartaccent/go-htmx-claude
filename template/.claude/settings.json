@@ -3,8 +3,7 @@
     "daisyui@daisyui": true,
     "go-htmx-claude@go-htmx-claude": true,
     "gopls-lsp@claude-plugins-official": true,
-    "playwright@claude-plugins-official": true,
-    "ponytail@ponytail": true
+    "playwright@claude-plugins-official": true
   },
   "extraKnownMarketplaces": {
     "daisyui": {
@@ -19,12 +18,6 @@
         "repo": "stuartaccent/go-htmx-claude"
       },
       "autoUpdate": true
-    },
-    "ponytail": {
-      "source": {
-        "source": "github",
-        "repo": "DietrichGebert/ponytail"
-      }
     }
   }
 }

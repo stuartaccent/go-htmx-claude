@@ -74,11 +74,4 @@ for dir in $modules; do
 	done
 done
 [ "$bad" -ne 0 ] && exit $bad
-
-# Checks passed: a commit with code in it asks the user about a security review first.
-if echo "$all" | grep -qE '\.(go|templ|sql|js)$'; then
-	cat <<'EOF'
-{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"ask","permissionDecisionReason":"Security check: run /security-review on this change before committing? Yes commits as is; No stops the commit so Claude can review it first."}}
-EOF
-fi
 exit 0

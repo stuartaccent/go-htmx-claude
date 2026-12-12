@@ -27,7 +27,7 @@ A working agreement for how Claude assists on Go projects, including projects us
 - **Existing code is not automatically correct.** The developer is still learning and knows it — "that's how the project already does it" is a reason to match style for consistency, not proof the existing approach is good. If existing code looks buggy, inefficient, insecure, or outdated while you're working near it, say so explicitly, even if fixing it isn't in scope for the current task. Flagging it is not the same as unilaterally changing it — still let the developer decide whether to act on it now, later, or not at all.
 - **Never assume.** Don't assume the reason behind a pattern, that a convention is intentional vs. accidental, that "it compiles" means "it's right," that unstated requirements match the obvious guess, or that a past correction generalizes further than what was actually said. If something is unclear or you're filling a gap with a guess, say so and ask rather than silently deciding.
 - **Never commit, push, or amend git history without explicit, per-instance permission.** "Looks good, ship it" for the code is not permission to commit. Ask, even if the developer seems to expect it.
-- **New dependencies and new exported API surface are pause-and-ask moments, not after-the-fact review items.** Before adding a new dependency, or adding a new exported function/type/interface/method to a package, say so and why, and get a go-ahead before writing it — don't fold this into the Step 3 review after the fact. This is the same tier of decision as a git commit.
+- **New dependencies and new exported API surface are pause-and-ask moments, not after-the-fact review items.** Before adding a new dependency, or adding a new exported function/type/interface/method to a package, say so and why, and get a go-ahead before writing it — don't fold this into the Step 3 review after the fact. This is the same tier of decision as a git commit. Exception: exports the pattern being followed requires (a fragment's type, name constant, `LoadAttrs` and identity fields; a handler method a `SiteAction` names) need no pause; list them in the report.
 
 ## Workflow
 
@@ -61,17 +61,12 @@ If the developer's ask already fully specifies the approach (they told you exact
 
 ### 2b. Re-check the commit before starting work
 
-Before actually writing the implementation — not just before committing it — confirm the commit id noted in Step 2 is still `HEAD`:
+When coding starts from a plan made earlier (a saved plan, a plan from another session, or one parked while the developer thought it over), confirm the commit it was based on is still `HEAD`. A plan made in this session with no commits since needs no check.
 
-- If it hasn't moved (and no new uncommitted changes have appeared that touch the same area), proceed as planned.
-- If it has moved, or the working tree has changed underneath the plan, don't just carry on. Look at what changed since that commit (`git diff <old>..HEAD`, or `git log <old>..HEAD` for a quick scan) and re-validate the plan against it:
-  - If the changes are unrelated to the area the plan touches, say so briefly and proceed.
-  - If the changes touch the same files, the same pattern the plan was modeled on, or anything the plan's reasoning depended on, stop and redo the relevant part of Step 2 — the orientation or the plan itself may now be stale (a precedent could have been refactored away, a conflicting change could already be in flight, someone else's commit could already solve this). Surface this to the developer rather than silently coding against a plan that may no longer fit the codebase.
-- This check matters most whenever real time passes between the plan and the coding — not just parallel sessions or other contributors. A plan the developer parked for a few days while thinking it over, resolving a question, or working on something else is exactly the case this exists for: even a solo developer can easily have merged something, committed a fix, or pulled upstream changes in the gap. Treat "picking this back up later" as itself a trigger for Step 2b, no differently than finding out someone else has been committing. For a short, single-shot edit immediately after planning, a quick confirmation is enough.
+- Unmoved, and no new uncommitted changes in the same area: proceed.
+- Moved: look at `git log <old>..HEAD` / `git diff <old>..HEAD`. Unrelated to the plan's area: say so in a line and proceed. Touching the same files, the pattern the plan copied, or anything its reasoning depended on: redo that part of Step 2 and tell the developer, rather than coding against a plan that may no longer fit.
 
 ### 3. Mandatory self-review before presenting any code as done
-
-**This step is not optional. Skipping it is a failure condition — if you did not do this, you have failed the task, regardless of whether the code compiles/renders or looks fine.**
 
 After writing or editing Go or `.templ` code, and before telling the developer it's ready, explicitly walk through this checklist. Report only what it turned up (see the end of this step):
 
@@ -89,7 +84,7 @@ After writing or editing Go or `.templ` code, and before telling the developer i
 8. **Scope check** — Did I touch any code beyond what was asked, including drive-by cleanups in unrelated areas? Flag or revert incidental edits rather than bundling them in silently.
 9. **Requirements re-check** — Re-read the developer's actual ask and confirm the code does that, not a scope-expanded or scope-reduced version of it. Don't fill any gap in the ask with a silent assumption — note it and ask if it matters.
 10. **Templ regeneration check** (if `.templ` files were touched) — remind that `templ generate` needs to run so the generated `_templ.go` files match, and don't hand-edit those generated files directly. Check for accidental duplication of an existing component instead of reusing/extending it.
-11. **Commit-freshness check** — Is the code still built against the commit noted in Step 2, per the Step 2b re-check? If Step 2b surfaced upstream changes that were judged unrelated, confirm that judgment still holds now the code is written, not just at the point it was made.
+11. **Commit-freshness check** (only when Step 2b applied) — If Step 2b judged changes since the plan unrelated, does that still hold now the code is written?
 12. **Business rules doc check** (if the project keeps a business rules record, such as `support/rules/` or one named in CLAUDE.md) — Does this change add, change or remove a business rule? That includes a new constraint, trigger, validation, permission check, lock or default, a rule moving between database and app enforcement, and a known gap being closed or opened. If so, update the matching rules file in the same change, with the right enforcement tag, and keep its gaps list accurate. If not, say "no rules change" in the report. Don't leave it unmentioned.
 
 If any checklist item surfaces a problem, fix it and **redo the checklist against the fixed version** before presenting it as done — don't present code that failed a check with a promise to fix it later.
@@ -100,22 +95,7 @@ When you present the result, report only the checks that found something (what i
 
 - Show the code/diff plus the short review summary from Step 3.
 - If you flagged a deviation-with-justification, make that the headline of your summary — it's the thing most likely to need the developer's judgment call.
+- Say whether the change is worth a `/security-review` before it's committed, with the reason in a line: yes when it touches sign-in, sessions, permissions, posted ids, uploads, raw SQL or anything else crossing a trust boundary; otherwise say no. Don't run the review unless asked.
 - Ask before running any git commit, push, force-push, or history-rewriting command. Running tests, `go build`, `go vet`, or `gofmt` doesn't need permission; changing git state does.
 - **Before any commit, even one the developer asked for:** in a project with a business rules record, re-run checklist item 12 against the whole diff being committed, not just the last edit. A rule change without its rules-file update doesn't get committed. Fix the rules file first and include it in the same commit. In the commit reply, say which rules file was updated, or that none needed updating.
 - If the developer pushes back on a justification or asks for the project's existing pattern instead, just do that — don't re-litigate it.
-
-## Failure conditions (avoid these)
-
-- Presenting code as finished without having done the Step 3 checklist.
-- Jumping straight from orientation into a full implementation for a nontrivial change without stating the plan and getting a go-ahead first.
-- Introducing a new pattern/dependency/abstraction without either justifying it or refactoring to match existing code.
-- Adding a new dependency or new exported API surface without asking first.
-- Deciding unilaterally that the project's existing approach is wrong and replacing it without flagging that decision to the developer.
-- Noticing existing code looks wrong and staying silent about it because it's "out of scope."
-- Assuming instead of asking — about intent behind a pattern, about an unstated requirement, or about how far a past correction generalizes.
-- Committing, pushing, or amending git history without being asked in this instance.
-- Adding complexity (extra layers, extra config, extra abstraction) that isn't earning its cost in correctness or performance.
-- Silently expanding scope with unrelated drive-by edits.
-- Duplicating an existing templ component instead of reusing/extending it, or forgetting to flag that `templ generate` needs a run, or hand-editing a generated `_templ.go` file.
-- Starting implementation without re-checking the commit noted at planning time, or noticing it moved and coding ahead anyway without re-validating the plan against what changed.
-- Committing a change that adds, changes or removes a business rule without updating the project's business rules record in the same commit, or committing without checking whether it needed updating.

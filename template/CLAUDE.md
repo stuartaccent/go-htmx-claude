@@ -162,7 +162,7 @@ Every 5xx goes to Sentry, so a 500 means something is broken. A database refusal
 ## Working in this repo
 
 - Use Edit/Write for repo files; a script only for a sweep across many files. The format and generated-file hooks don't see a script's edits. The `go-htmx-claude` plugin's commit hook checks formatting and generated code again at commit. Its skills read `.claude/stack.md` for this project's references.
-- Where a plugin's style (e.g. Ponytail) differs from this file or the user's feedback, this file and the feedback win: sweep a pattern everywhere it applies, and suggest small usability wins before building them.
+- Where a plugin's style differs from this file or the user's feedback, this file and the feedback win: sweep a pattern everywhere it applies, and suggest small usability wins before building them.
 - Generate templ from the repo root only (`task gen:templ`, or `-f <file>` as the hooks do), never `-path <subdir>`: that rewrites the paths in every `_templ.go`. Run `templ fmt` only on the files you changed.
 - When committing, stage `pkg/static/public/css/global.css` whenever it's modified, without checking its diff: the Tailwind watcher rebuilds it constantly and it should just follow along.
 

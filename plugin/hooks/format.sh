@@ -4,6 +4,9 @@
 #
 # No templ fmt here: it hangs with no output when a .templ imports a package
 # it doesn't use. templ generate is given a time limit for the same reason.
+# Only in a go-htmx-claude project (.go-htmx-claude) or in go-htmx-claude itself, so a
+# plugin enabled for every folder leaves other repos alone.
+[ -f "$CLAUDE_PROJECT_DIR/.go-htmx-claude" ] || [ -f "$CLAUDE_PROJECT_DIR/plugin/scripts/go-htmx-claude" ] || exit 0
 file=$(jq -r '.tool_input.file_path // empty')
 [ -f "$file" ] || exit 0
 

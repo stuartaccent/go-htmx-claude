@@ -3,6 +3,9 @@
 # when files are changed by a script: gofmt, stale _templ.go, stale sqlc output;
 # then go vet and staticcheck.
 # Looks at staged and unstaged changes, as git add is often in the same command.
+# Only in a go-htmx-claude project (.go-htmx-claude) or in go-htmx-claude itself, so a
+# plugin enabled for every folder leaves other repos alone.
+[ -f "$CLAUDE_PROJECT_DIR/.go-htmx-claude" ] || [ -f "$CLAUDE_PROJECT_DIR/plugin/scripts/go-htmx-claude" ] || exit 0
 jq -r '.tool_input.command // empty' | grep -qE 'git( -C [^ ]+)? commit' || exit 0
 cd "$CLAUDE_PROJECT_DIR" || exit 0
 

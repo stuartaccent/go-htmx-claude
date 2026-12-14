@@ -2,6 +2,9 @@
 # PreToolUse (Edit|Write|MultiEdit): refuse hand edits to generated code.
 # sqlc output and templ output are rebuilt from their sources, so an edit to
 # them is lost on the next generate.
+# Only in a go-htmx-claude project (.go-htmx-claude) or in go-htmx-claude itself, so a
+# plugin enabled for every folder leaves other repos alone.
+[ -f "$CLAUDE_PROJECT_DIR/.go-htmx-claude" ] || [ -f "$CLAUDE_PROJECT_DIR/plugin/scripts/go-htmx-claude" ] || exit 0
 file=$(jq -r '.tool_input.file_path // empty')
 
 case "$file" in

@@ -1,0 +1,14 @@
+{
+  "enabledPlugins": {
+    "go-htmx-claude@go-htmx-claude": true
+  },
+  "extraKnownMarketplaces": {
+    "go-htmx-claude": {
+      "source": {
+        "source": "github",
+        "repo": "stuartaccent/go-htmx-claude"
+      },
+      "autoUpdate": true
+    }
+  }
+}
